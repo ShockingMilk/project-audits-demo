@@ -1,0 +1,19 @@
+{
+  "repositories": [
+    {
+      "name": "healthy-project",
+      "path": "../examples/healthy-project",
+      "enabled": true
+    },
+    {
+      "name": "incomplete-project",
+      "path": "../examples/incomplete-project",
+      "enabled": true
+    },
+    {
+      "name": "restricted-project",
+      "path": "../examples/restricted-project",
+      "enabled": true
+    }
+  ]
+}

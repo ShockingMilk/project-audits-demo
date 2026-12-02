@@ -1,0 +1,4 @@
+# Synthetic test indicator only.
+# This is NOT a real credential.
+
+DEMO_TOKEN=ghp_DEMONSTRATIONONLY12345678901234567890

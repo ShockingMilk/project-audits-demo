@@ -1,0 +1,73 @@
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Python packaging/build artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+
+# Test and coverage artifacts
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+test-results/
+
+# Type checking and linting caches
+.mypy_cache/
+.pyright/
+.ruff_cache/
+.dmypy.json
+
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Operating system files
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local logs and temporary files
+*.log
+*.tmp
+*.bak
+*.old
+
+# Generated audit output
+# Preserve the reports directory structure, but do not commit
+# generated reports or mutable finding history.
+reports/*
+!reports/.gitkeep
+
+# Local development configuration
+config/repositories.local.json
