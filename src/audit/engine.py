@@ -1,8 +1,10 @@
 """Static, read-only repository auditing engine."""
 
+import os
+import re
+import stat
 from datetime import datetime, timezone
 from pathlib import Path
-import re
 
 from audit.identifiers import (
     generate_audit_id,
@@ -27,6 +29,11 @@ SECRET_PATTERNS = [
         "SEC-001",
         "Possible GitHub token",
         re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"),
+    ),
+    (
+        "SEC-004",
+        "Possible GitHub fine-grained token",
+        re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
     ),
     (
         "SEC-002",
@@ -82,11 +89,100 @@ def create_finding(
     )
 
 
+def _read_scannable_file(file_path: Path) -> str | None:
+    """Read a bounded UTF-8 regular file without following symlinks."""
+
+    file_descriptor = None
+
+    try:
+        flags = os.O_RDONLY
+        flags |= getattr(os, "O_BINARY", 0)
+        flags |= getattr(os, "O_NOFOLLOW", 0)
+
+        file_descriptor = os.open(file_path, flags)
+
+        with os.fdopen(file_descriptor, "rb") as file_handle:
+            file_descriptor = None
+
+            file_info = os.fstat(file_handle.fileno())
+
+            if not stat.S_ISREG(file_info.st_mode):
+                return None
+
+            if file_info.st_size > MAX_FILE_SIZE:
+                return None
+
+            content = file_handle.read(MAX_FILE_SIZE + 1)
+
+            if len(content) > MAX_FILE_SIZE:
+                return None
+
+            # Binary files are outside the scope of this text scanner.
+            if b"\x00" in content:
+                return None
+
+            try:
+                return content.decode("utf-8")
+            except UnicodeDecodeError:
+                return None
+
+    except OSError:
+        return None
+
+    finally:
+        if file_descriptor is not None:
+            try:
+                os.close(file_descriptor)
+            except OSError:
+                pass
+
+
+def _iter_repository_files(root: Path):
+    """Yield regular files while pruning excluded and linked directories."""
+
+    def ignore_walk_error(_error):
+        # Unreadable directories are skipped without aborting the audit.
+        return None
+
+    for directory, directory_names, filenames in os.walk(
+        root,
+        topdown=True,
+        followlinks=False,
+        onerror=ignore_walk_error,
+    ):
+        current_directory = Path(directory)
+
+        # Prune excluded directories and directory symlinks before descent.
+        directory_names[:] = [
+            name
+            for name in directory_names
+            if (
+                name not in EXCLUDED_DIRECTORIES
+                and not (current_directory / name).is_symlink()
+            )
+        ]
+
+        for filename in filenames:
+            file_path = current_directory / filename
+
+            try:
+                if file_path.is_symlink():
+                    continue
+
+                if not file_path.is_file():
+                    continue
+
+                yield file_path
+
+            except OSError:
+                continue
+
+
 def inspect_repository(
     name: str,
     root: Path,
 ) -> AuditResult:
-    root = root.resolve()
+    root = Path(root).resolve()
 
     if not root.is_dir():
         raise FileNotFoundError(
@@ -186,8 +282,18 @@ def inspect_repository(
             repository=name,
         ))
     else:
-        workflow_files = list(workflows.glob("*.yml"))
-        workflow_files += list(workflows.glob("*.yaml"))
+        try:
+            workflow_files = [
+                path
+                for path in workflows.iterdir()
+                if (
+                    path.suffix.lower() in {".yml", ".yaml"}
+                    and not path.is_symlink()
+                    and path.is_file()
+                )
+            ]
+        except OSError:
+            workflow_files = []
 
         if not workflow_files:
             findings.append(create_finding(
@@ -205,35 +311,16 @@ def inspect_repository(
     # 5. Security indicators
     # -------------------------------------------------
 
-    for file_path in root.rglob("*"):
-        # Only inspect regular files.
-        if not file_path.is_file():
-            continue
+    for file_path in _iter_repository_files(root):
 
         try:
-            # Use paths relative to the repository root.
             relative_path = file_path.relative_to(root)
+        except ValueError:
+            continue
 
-            # Exclude known generated and dependency directories.
-            if any(
-                part in EXCLUDED_DIRECTORIES
-                for part in relative_path.parts
-            ):
-                continue
+        content = _read_scannable_file(file_path)
 
-            # Do not follow symlinks outside the repository.
-            resolved_file = file_path.resolve()
-            resolved_file.relative_to(root)
-
-            if resolved_file.stat().st_size > MAX_FILE_SIZE:
-                continue
-
-            content = resolved_file.read_text(
-                encoding="utf-8",
-                errors="ignore",
-            )
-
-        except (OSError, ValueError):
+        if content is None:
             continue
 
         relative = relative_path.as_posix()

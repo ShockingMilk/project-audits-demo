@@ -1,9 +1,13 @@
 """Markdown report generation."""
 
-from audit.reporting.sanitization import sanitize_text
+from audit.reporting.sanitization import (
+    escape_markdown,
+    markdown_code,
+)
 
 
 def render_markdown(report: dict) -> str:
+    """Render a validated audit report as Markdown."""
 
     audit = report["audit"]
     summary = report["summary"]
@@ -12,10 +16,10 @@ def render_markdown(report: dict) -> str:
     lines = [
         "# Repository Audit Report",
         "",
-        f"**Repository:** {sanitize_text(audit['repository'])}",
-        f"**Audit ID:** `{audit['audit_id']}`",
-        f"**Started:** {audit['started_at']}",
-        f"**Completed:** {audit['completed_at']}",
+        f"**Repository:** {escape_markdown(audit['repository'])}",
+        f"**Audit ID:** {markdown_code(audit['audit_id'])}",
+        f"**Started:** {escape_markdown(audit['started_at'])}",
+        f"**Completed:** {escape_markdown(audit['completed_at'])}",
         "",
         "## Summary",
         "",
@@ -40,23 +44,25 @@ def render_markdown(report: dict) -> str:
     else:
         for finding in findings:
             lines.extend([
-                f"### {sanitize_text(finding['title'])}",
+                f"### {escape_markdown(finding['title'])}",
                 "",
-                f"- ID: `{finding['finding_id']}`",
-                f"- Rule: `{finding['rule_id']}`",
-                f"- Severity: **{finding['severity']}**",
-                f"- Status: `{finding['status']}`",
-                f"- Location: `{sanitize_text(finding['subject'])}`",
+                f"- ID: {markdown_code(finding['finding_id'])}",
+                f"- Rule: {markdown_code(finding['rule_id'])}",
+                f"- Severity: **{escape_markdown(finding['severity'])}**",
+                f"- Status: {markdown_code(finding['status'])}",
+                f"- Location: {escape_markdown(finding['subject'])}",
                 "",
-                sanitize_text(finding["description"]),
+                escape_markdown(finding["description"]),
                 "",
             ])
 
-            if finding.get("recommendation"):
+            recommendation = finding.get("recommendation", "")
+
+            if recommendation:
                 lines.extend([
                     "**Recommendation**",
                     "",
-                    sanitize_text(finding["recommendation"]),
+                    escape_markdown(recommendation),
                     "",
                 ])
 
