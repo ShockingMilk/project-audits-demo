@@ -3,7 +3,6 @@
 from dataclasses import dataclass, field
 from typing import Any
 
-
 VALID_STATUSES = {
     "open",
     "in_progress",

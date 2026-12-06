@@ -10,10 +10,9 @@ from audit.reporting.storage import (
     save_report,
 )
 from audit.validation import (
-    load_repository_config,
     ValidationError,
+    load_repository_config,
 )
-
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -143,7 +142,8 @@ def command_audit(args):
             )
             failures += 1
 
-        except Exception as exc:
+        # Keep one repository's unexpected failure from aborting the audit run.
+        except Exception as exc:  # noqa: BLE001
             print(f"[ERROR] {name}: {exc}")
             failures += 1
 

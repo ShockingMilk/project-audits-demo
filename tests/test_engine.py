@@ -1,6 +1,5 @@
 import tempfile
 import unittest
-
 from pathlib import Path
 
 from audit.engine import inspect_repository

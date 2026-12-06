@@ -1,10 +1,13 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from audit.models import AuditResult, Finding
 from audit.validation import (
     ValidationError,
-    validate_repository_config,
+    load_repository_config,
     validate_report,
+    validate_repository_config,
 )
 
 
@@ -130,6 +133,14 @@ class ValidationTests(unittest.TestCase):
 
         with self.assertRaises(ValidationError):
             validate_repository_config(config)
+
+    def test_invalid_utf8_configuration_raises_validation_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "repositories.json"
+            path.write_bytes(b"\xff\xfe\xfa")
+
+            with self.assertRaises(ValidationError):
+                load_repository_config(path)
 
     def test_valid_report(self):
         validate_report(self.valid_report())

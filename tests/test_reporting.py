@@ -1,7 +1,6 @@
 import json
 import tempfile
 import unittest
-
 from pathlib import Path
 from unittest.mock import patch
 
@@ -229,6 +228,16 @@ class ReportingTests(unittest.TestCase):
         with self.assertRaises(HistoryError):
             FindingHistory(history_path)
 
+    def test_invalid_utf8_history_raises_history_error(self):
+
+        history_path = self.root / "history" / "findings.json"
+        history_path.parent.mkdir(parents=True)
+
+        history_path.write_bytes(b"\xff\xfe\xfa")
+
+        with self.assertRaises(HistoryError):
+            FindingHistory(history_path)
+
     def test_invalid_status_does_not_modify_record(self):
 
         history_path = self.root / "history" / "findings.json"
@@ -337,9 +346,8 @@ class ReportingTests(unittest.TestCase):
         with patch(
             "audit.reporting.storage._write_file",
             side_effect=fail_second_write,
-        ):
-            with self.assertRaises(OSError):
-                save_report(self.report, self.root)
+        ), self.assertRaises(OSError):
+            save_report(self.report, self.root)
 
         audits_root = (
             self.root
@@ -364,9 +372,8 @@ class ReportingTests(unittest.TestCase):
         with patch(
             "audit.reporting.storage.FindingHistory.update",
             side_effect=RuntimeError("Simulated history failure."),
-        ):
-            with self.assertRaises(HistoryUpdateError) as context:
-                save_report(self.report, self.root)
+        ), self.assertRaises(HistoryUpdateError) as context:
+            save_report(self.report, self.root)
 
         snapshot_path = context.exception.snapshot_path
 

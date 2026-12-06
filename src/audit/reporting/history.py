@@ -5,7 +5,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from audit.models import VALID_STATUSES, VALID_SEVERITIES
+from audit.models import VALID_SEVERITIES, VALID_STATUSES
 
 
 class HistoryError(Exception):
@@ -26,7 +26,11 @@ class FindingHistory:
             self.data = json.loads(
                 self.path.read_text(encoding="utf-8")
             )
-        except (OSError, json.JSONDecodeError) as exc:
+        except (
+            OSError,
+            json.JSONDecodeError,
+            UnicodeDecodeError,
+        ) as exc:
             raise HistoryError(
                 f"Unable to load finding history: {exc}"
             ) from exc

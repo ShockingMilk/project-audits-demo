@@ -4,13 +4,12 @@ import json
 import os
 import shutil
 import tempfile
-
 from pathlib import Path
 
-from audit.validation import validate_report
-from audit.reporting.markdown import render_markdown
 from audit.reporting.history import FindingHistory
+from audit.reporting.markdown import render_markdown
 from audit.reporting.sanitization import sanitize_report
+from audit.validation import validate_report
 
 
 class HistoryUpdateError(RuntimeError):

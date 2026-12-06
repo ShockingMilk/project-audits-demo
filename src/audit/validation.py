@@ -339,7 +339,11 @@ def load_repository_config(path: Path) -> dict:
         config = json.loads(
             path.read_text(encoding="utf-8")
         )
-    except (OSError, json.JSONDecodeError) as exc:
+    except (
+        OSError,
+        json.JSONDecodeError,
+        UnicodeDecodeError,
+    ) as exc:
         raise ValidationError(
             f"Unable to load configuration: {exc}"
         ) from exc

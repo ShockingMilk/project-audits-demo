@@ -3,7 +3,7 @@
 import os
 import re
 import stat
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from audit.identifiers import (
@@ -11,7 +11,6 @@ from audit.identifiers import (
     generate_finding_id,
 )
 from audit.models import AuditResult, Finding
-
 
 MAX_FILE_SIZE = 1_000_000
 
@@ -51,7 +50,7 @@ SECRET_PATTERNS = [
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def create_finding(

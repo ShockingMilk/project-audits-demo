@@ -12,47 +12,92 @@ configuration validation, security inspection, and reporting.
 - Python 3.11 or later
 - No third-party Python dependencies
 
-## Getting Started
+## Installation
 
-Clone or copy the repository locally.
+Project Audits Demo requires Python 3.11 or newer.
 
-Run the demonstration:
+### 1. Clone the repository
 
-    python -m audit audit
+```bash
+git clone https://github.com/ShockingMilk/project-audits-demo.git
+cd project-audits-demo
+```
 
-On systems where the source directory is not automatically
-available, set PYTHONPATH:
+### 2. Create a virtual environment
 
-Linux/macOS:
+**macOS / Linux**
 
-    PYTHONPATH=src python -m audit audit
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
 
-Windows PowerShell:
+**Windows (PowerShell)**
 
-    $env:PYTHONPATH = "src"
-    python -m audit audit
+```powershell
+py -3 -m venv .venv
+.venv\Scripts\Activate.ps1
+```
 
-## Commands
+### 3. Install the project
 
-Run audits:
+```bash
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+```
 
-    python -m audit audit
+This installs the project in editable mode along with its development dependencies (pytest and Ruff).
 
-Audit one repository:
+## Running the Application
 
-    python -m audit audit --repository healthy-project
+Run the application through Python's module interface:
 
-View findings:
+```bash
+python -m audit --help
+```
 
-    python -m audit history
+Alternatively, use the installed console script:
 
-View status:
+**macOS / Linux**
 
-    python -m audit status
+```bash
+./.venv/bin/audit --help
+```
 
-Accept a finding:
+**Windows**
 
-    python -m audit authorize F-IDENTIFIER --reason "Documented exception"
+```powershell
+.venv\Scripts\audit.exe --help
+```
+
+On macOS, the system provides its own executable named `audit`. Using the explicit virtual-environment path avoids that naming conflict.
+
+### Available Commands
+
+```bash
+python -m audit audit
+python -m audit history
+python -m audit status
+python -m audit authorize
+```
+
+Use `--help` with any command to see its available options.
+
+## Development Checks
+
+Run the automated test suite:
+
+```bash
+pytest -q
+```
+
+Run static lint checks:
+
+```bash
+ruff check .
+```
+
+The demonstration is designed to run locally. It does not require GitHub credentials, cloud services, or network access to the repositories being audited.
 
 ## Security
 

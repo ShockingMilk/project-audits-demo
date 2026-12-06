@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from datetime import UTC
 
 
 def generate_finding_id(
@@ -31,11 +32,11 @@ def generate_finding_id(
 def generate_audit_id() -> str:
     """Generate a unique audit identifier."""
 
-    from datetime import datetime, timezone
+    from datetime import datetime
     from uuid import uuid4
 
     timestamp = datetime.now(
-        timezone.utc
+        UTC
     ).strftime("%Y%m%dT%H%M%SZ")
 
     return f"A-{timestamp}-{uuid4().hex[:8].upper()}"
