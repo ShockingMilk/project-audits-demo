@@ -1,5 +1,6 @@
 """Finding history management."""
 
+import copy
 import json
 import os
 import tempfile
@@ -53,7 +54,6 @@ class FindingHistory:
             )
 
         for finding_id, record in findings.items():
-
             if not isinstance(finding_id, str) or not finding_id:
                 raise HistoryError(
                     "Finding history contains an invalid identifier."
@@ -149,80 +149,89 @@ class FindingHistory:
         if not isinstance(report_findings, list):
             raise HistoryError("Audit findings must be a list.")
 
-        findings = self.data["findings"]
-        current_ids = set()
+        # Work on a separate copy. The active history is not changed
+        # unless the updated data is successfully saved.
+        original_data = self.data
+        self.data = copy.deepcopy(original_data)
 
-        for finding in report_findings:
+        try:
+            findings = self.data["findings"]
+            current_ids = set()
 
-            if not isinstance(finding, dict):
-                raise HistoryError(
-                    "Audit findings must contain objects."
-                )
+            for finding in report_findings:
+                if not isinstance(finding, dict):
+                    raise HistoryError(
+                        "Audit findings must contain objects."
+                    )
 
-            finding_id = finding.get("finding_id")
+                finding_id = finding.get("finding_id")
 
-            if not isinstance(finding_id, str) or not finding_id:
-                raise HistoryError(
-                    "Audit finding is missing its identifier."
-                )
+                if not isinstance(finding_id, str) or not finding_id:
+                    raise HistoryError(
+                        "Audit finding is missing its identifier."
+                    )
 
-            if finding_id in current_ids:
-                raise HistoryError(
-                    f"Duplicate finding identifier: {finding_id}"
-                )
+                if finding_id in current_ids:
+                    raise HistoryError(
+                        f"Duplicate finding identifier: {finding_id}"
+                    )
 
-            current_ids.add(finding_id)
+                current_ids.add(finding_id)
 
-            previous = findings.get(finding_id, {})
+                previous = findings.get(finding_id, {})
 
-            previous_status = previous.get("status", "open")
+                previous_status = previous.get("status", "open")
 
-            if previous_status == "resolved":
-                status = "open"
-            else:
-                status = previous_status
+                if previous_status == "resolved":
+                    status = "open"
+                else:
+                    status = previous_status
 
-            # Preserve existing metadata, including status_reason.
-            record = dict(previous)
+                # Preserve existing metadata, including status_reason.
+                record = dict(previous)
 
-            record.update({
-                "finding_id": finding_id,
-                "repository": repository,
-                "rule_id": finding.get("rule_id", ""),
-                "severity": finding.get("severity", ""),
-                "title": finding.get("title", ""),
-                "subject": finding.get("subject", ""),
-                "status": status,
-                "first_seen": previous.get(
-                    "first_seen",
-                    completed_at,
-                ),
-                "last_seen": completed_at,
-                "last_audit_id": audit_id,
-                "occurrences": previous.get("occurrences", 0) + 1,
-            })
+                record.update({
+                    "finding_id": finding_id,
+                    "repository": repository,
+                    "rule_id": finding.get("rule_id", ""),
+                    "severity": finding.get("severity", ""),
+                    "title": finding.get("title", ""),
+                    "subject": finding.get("subject", ""),
+                    "status": status,
+                    "first_seen": previous.get(
+                        "first_seen",
+                        completed_at,
+                    ),
+                    "last_seen": completed_at,
+                    "last_audit_id": audit_id,
+                    "occurrences": previous.get("occurrences", 0) + 1,
+                })
 
-            # A reappearing finding is no longer absent.
-            record.pop("last_checked", None)
+                # A reappearing finding is no longer absent.
+                record.pop("last_checked", None)
 
-            # A resolved finding that reappears is reopened.
-            # Its previous resolution reason no longer describes
-            # the current status.
-            if previous_status == "resolved":
-                record.pop("status_reason", None)
+                # A resolved finding that reappears is reopened.
+                # Its previous resolution reason no longer describes
+                # the current status.
+                if previous_status == "resolved":
+                    record.pop("status_reason", None)
 
-            findings[finding_id] = record
+                findings[finding_id] = record
 
-        # Record when existing findings were last checked and absent.
-        for finding_id, record in findings.items():
+            # Record when existing findings were last checked and absent.
+            for finding_id, record in findings.items():
+                if (
+                    record["repository"] == repository
+                    and finding_id not in current_ids
+                ):
+                    record["last_checked"] = completed_at
 
-            if (
-                record["repository"] == repository
-                and finding_id not in current_ids
-            ):
-                record["last_checked"] = completed_at
+            self.save()
 
-        self.save()
+        except Exception:
+            # Restore the original in-memory state if anything fails.
+            self.data = original_data
+            raise
 
     def set_status(
         self,
@@ -242,17 +251,26 @@ class FindingHistory:
                 "Status reason must be a string."
             )
 
-        record = self.data["findings"].get(finding_id)
+        original_data = self.data
+        self.data = copy.deepcopy(original_data)
 
-        if record is None:
-            raise HistoryError(
-                f"Finding not found: {finding_id}"
-            )
+        try:
+            record = self.data["findings"].get(finding_id)
 
-        record["status"] = status
-        record["status_reason"] = reason
+            if record is None:
+                raise HistoryError(
+                    f"Finding not found: {finding_id}"
+                )
 
-        self.save()
+            record["status"] = status
+            record["status_reason"] = reason
+
+            self.save()
+
+        except Exception:
+            # Restore the original in-memory state if anything fails.
+            self.data = original_data
+            raise
 
     def save(self) -> None:
         """Save history using a uniquely named temporary file."""
@@ -278,7 +296,6 @@ class FindingHistory:
                 "w",
                 encoding="utf-8",
             ) as temporary_file:
-
                 json.dump(
                     self.data,
                     temporary_file,
@@ -306,7 +323,4 @@ class FindingHistory:
 
     def list_findings(self) -> list[dict]:
         """Return all finding history records."""
-
-        return list(
-            self.data["findings"].values()
-        )
+        return list(self.data["findings"].values())

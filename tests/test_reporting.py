@@ -60,6 +60,60 @@ class ReportingTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             save_report(self.report, self.root)
 
+    def test_report_root_symlink_is_rejected(self):
+        outside = self.root / "outside"
+        outside.mkdir()
+
+        report_root = self.root / "reports"
+        report_root.symlink_to(outside, target_is_directory=True)
+
+        with self.assertRaises(ValueError):
+            save_report(self.report, report_root)
+
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_audits_directory_symlink_is_rejected(self):
+        report_root = self.root / "reports"
+        repository_root = report_root / "incomplete-project"
+        repository_root.mkdir(parents=True)
+
+        outside = self.root / "outside"
+        outside.mkdir()
+
+        audits_root = repository_root / "audits"
+        audits_root.symlink_to(outside, target_is_directory=True)
+
+        with self.assertRaises(ValueError):
+            save_report(self.report, report_root)
+
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_broken_snapshot_symlink_cannot_be_overwritten(self):
+        audits_root = (
+            self.root
+            / "incomplete-project"
+            / "audits"
+        )
+        audits_root.mkdir(parents=True)
+
+        destination = (
+            audits_root
+            / self.report["audit"]["audit_id"]
+        )
+
+        destination.symlink_to(
+            self.root / "nonexistent-target"
+        )
+
+        with self.assertRaises(FileExistsError):
+            save_report(self.report, self.root)
+
+        self.assertTrue(destination.is_symlink())
+        self.assertEqual(
+            list(audits_root.iterdir()),
+            [destination],
+        )
+
     def test_history_creation(self):
 
         history_path = self.root / "history" / "findings.json"
@@ -361,7 +415,7 @@ class ReportingTests(unittest.TestCase):
                 / self.report["audit"]["audit_id"]
             ).exists()
         )
-
+        self.assertFalse((self.root / ".audit-writer.lock").exists())
         self.assertEqual(
             list(audits_root.iterdir()),
             [],
@@ -384,11 +438,96 @@ class ReportingTests(unittest.TestCase):
         self.assertTrue(
             (snapshot_path / "report.md").is_file()
         )
-
+        self.assertFalse((self.root / ".audit-writer.lock").exists())
         self.assertIn(
             str(snapshot_path),
             str(context.exception),
         )
+
+
+    def test_failed_history_update_preserves_in_memory_state(self):
+        history_path = self.root / "history" / "findings.json"
+        history = FindingHistory(history_path)
+        history.update(self.report)
+
+        original_data = json.loads(json.dumps(history.data))
+
+        with patch.object(
+            history,
+            "save",
+            side_effect=HistoryError("Simulated save failure."),
+        ), self.assertRaises(HistoryError):
+            history.update(self.report)
+
+        self.assertEqual(history.data, original_data)
+
+        saved_history = FindingHistory(history_path)
+        self.assertEqual(saved_history.data, original_data)
+
+    def test_failed_status_update_preserves_in_memory_state(self):
+        history_path = self.root / "history" / "findings.json"
+        history = FindingHistory(history_path)
+        history.update(self.report)
+
+        finding_id = history.list_findings()[0]["finding_id"]
+        original_data = json.loads(json.dumps(history.data))
+
+        with patch.object(
+            history,
+            "save",
+            side_effect=HistoryError("Simulated save failure."),
+        ), self.assertRaises(HistoryError):
+            history.set_status(
+                finding_id,
+                "resolved",
+                "This change should not persist.",
+            )
+
+        self.assertEqual(history.data, original_data)
+
+        saved_history = FindingHistory(history_path)
+        self.assertEqual(saved_history.data, original_data)
+
+
+    def test_existing_writer_lock_prevents_report_save(self):
+        lock_path = self.root / ".audit-writer.lock"
+        lock_path.write_text("pid=123\n", encoding="ascii")
+
+        with self.assertRaisesRegex(
+            RuntimeError,
+            "Another audit operation may already be running",
+        ):
+            save_report(self.report, self.root)
+
+        snapshot_path = (
+            self.root
+            / self.report["audit"]["repository"]
+            / "audits"
+            / self.report["audit"]["audit_id"]
+        )
+
+        self.assertFalse(snapshot_path.exists())
+        self.assertTrue(lock_path.exists())
+
+    def test_writer_lock_is_released_after_success(self):
+        lock_path = self.root / ".audit-writer.lock"
+
+        save_report(self.report, self.root)
+
+        self.assertFalse(lock_path.exists())
+
+    def test_writer_lock_is_released_after_history_failure(self):
+        lock_path = self.root / ".audit-writer.lock"
+
+        with patch.object(
+            FindingHistory,
+            "update",
+            side_effect=HistoryError("Simulated history failure"),
+        ), self.assertRaises(HistoryUpdateError) as context:
+            save_report(self.report, self.root)
+
+        self.assertTrue(context.exception.snapshot_path.exists())
+        self.assertFalse(lock_path.exists())
 
 
 if __name__ == "__main__":

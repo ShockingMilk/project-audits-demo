@@ -332,6 +332,37 @@ class CLITests(unittest.TestCase):
         self.assertIn("Example finding", output)
         self.assertIn("high", output)
 
+
+    @patch("audit.cli.get_history")
+    def test_history_escapes_terminal_control_characters(self, get_history):
+
+        get_history.return_value.list_findings.return_value = [
+            {
+                "finding_id": "F-0123456789ABCDEF",
+                "status": "open",
+                "severity": "high",
+                "repository": "example-project",
+                "title": "Example\x1b[31m\nInjected\u202eTitle",
+            }
+        ]
+
+        result, output = self.capture_output(
+            command_history,
+            argparse.Namespace(),
+        )
+
+        self.assertEqual(result, 0)
+
+        # The embedded ANSI escape, newline, and bidi control must
+        # appear as visible escape sequences rather than active controls.
+        self.assertIn(
+            r"\x1b[31m\x0aInjected\u202eTitle",
+            output,
+        )
+
+        # The finding must remain on a single physical output line.
+        self.assertEqual(output.count("\n"), 1)
+
     @patch("audit.cli.get_history")
     def test_history_handles_empty_history(self, get_history):
 

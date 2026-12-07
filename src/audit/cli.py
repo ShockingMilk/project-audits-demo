@@ -1,6 +1,7 @@
 """Project Audits command-line interface."""
 
 import argparse
+import unicodedata
 from pathlib import Path
 
 from audit.engine import inspect_repository
@@ -19,6 +20,38 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 class RepositoryPathError(Exception):
     """Raised when a configured repository path is unsafe or invalid."""
+
+
+def safe_terminal_text(value: object) -> str:
+    """Escape characters that could manipulate terminal output."""
+
+    text = str(value)
+    escaped = []
+
+    for character in text:
+        codepoint = ord(character)
+        category = unicodedata.category(character)
+
+        # Preserve Unicode joiners used in emoji and some writing systems.
+        is_preserved_joiner = codepoint in {0x200C, 0x200D}
+
+        if (
+            category in {"Cc", "Cs", "Zl", "Zp"}
+            or (
+                category == "Cf"
+                and not is_preserved_joiner
+            )
+        ):
+            if codepoint <= 0xFF:
+                escaped.append(f"\\x{codepoint:02x}")
+            elif codepoint <= 0xFFFF:
+                escaped.append(f"\\u{codepoint:04x}")
+            else:
+                escaped.append(f"\\U{codepoint:08x}")
+        else:
+            escaped.append(character)
+
+    return "".join(escaped)
 
 
 def get_history():
@@ -167,11 +200,11 @@ def command_history(_args):
 
     for finding in findings:
         print(
-            f"{finding['finding_id']} | "
-            f"{finding['status']} | "
-            f"{finding['severity']} | "
-            f"{finding['repository']} | "
-            f"{finding['title']}"
+            f"{safe_terminal_text(finding['finding_id'])} | "
+            f"{safe_terminal_text(finding['status'])} | "
+            f"{safe_terminal_text(finding['severity'])} | "
+            f"{safe_terminal_text(finding['repository'])} | "
+            f"{safe_terminal_text(finding['title'])}"
         )
 
     return 0
