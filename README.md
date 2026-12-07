@@ -178,7 +178,7 @@ rm reports/.audit-writer.lock
 Remove-Item reports/.audit-writer.lock
 ```
 
-1. Retry the audit.
+5. Retry the audit.
 
 Never remove a lock while an audit process may still be using it.
 
